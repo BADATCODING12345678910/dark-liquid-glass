@@ -1,0 +1,69 @@
+# Dark Liquid Glass for the Windows Settings app.
+# Structure follows Translucent Seamless by ArvindSaini978 and WindowGlass by Nathaniel4JC.
+# Paste into Windows 11 Settings Styler, textual mode. Set Theme to None first.
+# Dark tints are used for both theme variants so Settings stays dark.
+theme: ""
+styleConstants:
+  - Glass=<WindhawkBlur BlurAmount="20" TintColor="#761E1E1E" FallbackColor="#E61E1E1E"/>
+  - GlassSoft=<WindhawkBlur BlurAmount="14" TintColor="#59141414" FallbackColor="#CC141414"/>
+  - Rim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.45"/><GradientStop Color="#14FFFFFF" Offset="0.7"/><GradientStop Color="#55FFFFFF" Offset="1"/></LinearGradientBrush>
+themeResourceVariables:
+  - AcrylicTint@Dark=#1E1E1E
+  - AcrylicTint@Light=#1E1E1E
+  - AcrylicFallback@Dark=#1E1E1E
+  - AcrylicFallback@Light=#1E1E1E
+  - WindowCaptionBackground@Dark=#00000000
+  - WindowCaptionBackground@Light=#00000000
+  - SolidBackgroundFillColorBase@Dark=#00000000
+  - SolidBackgroundFillColorBase@Light=#00000000
+  - SolidBackgroundFillColorSecondary@Dark=#00000000
+  - SolidBackgroundFillColorSecondary@Light=#00000000
+  - LayerFillColorDefault@Dark=#14FFFFFF
+  - LayerFillColorDefault@Light=#14FFFFFF
+  - ApplicationPageBackgroundThemeBrush@Dark=#00000000
+  - ApplicationPageBackgroundThemeBrush@Light=#00000000
+  - CardBackgroundFillColorDefault@Dark=#33141414
+  - CardBackgroundFillColorDefault@Light=#33141414
+  - CardStrokeColorDefault@Dark=#33FFFFFF
+  - CardStrokeColorDefault@Light=#33FFFFFF
+  - TextFillColorPrimary@Dark=#F2F2F2
+  - TextFillColorPrimary@Light=#F2F2F2
+  - TextFillColorSecondary@Dark=#C8C8C8
+  - TextFillColorSecondary@Light=#C8C8C8
+controlStyles:
+  - target: Grid#PaneRoot
+    styles:
+      - RequestedTheme=Dark
+      - Background:=$Glass
+      - BorderThickness=0
+  - target: Grid#TitleBar, Border#TitleBarBackground
+    styles:
+      - Background:=$Glass
+  - target: SplitView#RootSplitView > Grid > Grid#ContentRoot > Border > Grid#ContentGrid
+    styles:
+      - RequestedTheme=Dark
+      - Background:=$Glass
+  - target: SystemSettings.View.SettingsExpander > Grid > SystemSettings.View.ExpanderToggleButton#ContainerButton > ContentPresenter#ContentPresenter
+    styles:
+      - Background:=$GlassSoft
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=14
+  - target: SystemSettings.View.SettingsExpander > Grid > ContentPresenter#RevealedContent
+    styles:
+      - Background:=$GlassSoft
+      - CornerRadius=14
+  - target: TextBox#CommandSearchTextBox, TextBox#CommandSearchTextBox > Grid > Border#BorderElement
+    styles:
+      - Background:=$GlassSoft
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=14
+      - Foreground=#F2F2F2
+  - target: Border#PopupBorder, MenuFlyoutPresenter
+    styles:
+      - RequestedTheme=Dark
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=16

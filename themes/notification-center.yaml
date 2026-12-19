@@ -1,0 +1,65 @@
+# Dark Liquid Glass for Notification Center, calendar, Quick Settings, and toasts.
+# Adapted from OS26 Tahoe Glass by WasiXGamer, retuned to the shared dark tokens.
+# Paste into Windows 11 Notification Center Styler, textual mode. Set Theme to None first.
+# Layout of notifications, calendar, and quick settings is left in place.
+theme: ""
+styleConstants:
+  - Glass=<WindhawkBlur BlurAmount="20" TintColor="#761E1E1E" FallbackColor="#E61E1E1E"/>
+  - GlassSoft=<WindhawkBlur BlurAmount="14" TintColor="#59141414" FallbackColor="#CC141414"/>
+  - Rim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.45"/><GradientStop Color="#14FFFFFF" Offset="0.7"/><GradientStop Color="#55FFFFFF" Offset="1"/></LinearGradientBrush>
+controlStyles:
+  - target: Grid#NotificationCenterGrid
+    styles:
+      - RequestedTheme=Dark
+      - CornerRadius=22
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - Background:=$Glass
+  - target: Grid#CalendarCenterGrid
+    styles:
+      - RequestedTheme=Dark
+      - CornerRadius=22
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - Background:=$Glass
+  - target: Grid#ControlCenterRegion
+    styles:
+      - RequestedTheme=Dark
+      - CornerRadius=22
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - Background:=$Glass
+  - target: Grid#MediaTransportControlsRegion
+    styles:
+      - CornerRadius=18
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - Background:=$GlassSoft
+  - target: Border#ToastBackgroundBorder, Border#ToastBackgroundBorder2
+    styles:
+      - RequestedTheme=Dark
+      - BorderBrush:=$Rim
+      - CornerRadius=18
+      - BorderThickness=1
+      - Background:=$Glass
+  - target: Border#JumpListRestyledAcrylic
+    styles:
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=18
+  - target: Border#ItemOpaquePlating
+    styles:
+      - Background:=$GlassSoft
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=16
+  - target: ControlCenter.PaginatedToggleButton > ContentPresenter#ContentPresenter
+    styles:
+      - CornerRadius=16
+      - Background:=$GlassSoft
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+  - target: TextBlock
+    styles:
+      - Foreground=#F2F2F2

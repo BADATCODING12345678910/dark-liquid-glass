@@ -1,0 +1,111 @@
+# Dark Liquid Glass for the redesigned Windows 11 Start menu and Search.
+# Use this on Windows 11 24H2 and later when the redesigned Start menu is active.
+# Paste into Windows 11 Start Menu Styler, textual mode. Set Theme to None first.
+# Search styles are included because this mod also styles SearchHost.exe.
+# Pinned apps, recommendations, and the app list stay in the Windows layout.
+theme: ""
+disableNewStartMenuLayout: default
+styleConstants:
+  - Glass=<WindhawkBlur BlurAmount="20" TintColor="#761E1E1E" FallbackColor="#E61E1E1E"/>
+  - GlassSoft=<WindhawkBlur BlurAmount="14" TintColor="#59141414" FallbackColor="#CC141414"/>
+  - GlassHover=<WindhawkBlur BlurAmount="12" TintColor="#33FFFFFF" FallbackColor="#33FFFFFF"/>
+  - Rim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.45"/><GradientStop Color="#14FFFFFF" Offset="0.7"/><GradientStop Color="#55FFFFFF" Offset="1"/></LinearGradientBrush>
+controlStyles:
+  - target: Grid
+    styles:
+      - RequestedTheme=Dark
+  - target: Border#AcrylicBorder
+    styles:
+      - Background:=$Glass
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+      - CornerRadius=22
+  - target: Border#AcrylicOverlay
+    styles:
+      - Visibility=Collapsed
+  - target: Border#LayerBorder, Border#AccentLayerBorder
+    styles:
+      - Visibility=Collapsed
+  - target: Border#AppBorder, Border#AccentAppBorder
+    styles:
+      - Background:=$Glass
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+      - CornerRadius=22
+  - target: Border#dropshadow, Border#StartDropShadow
+    styles:
+      - CornerRadius=22
+  - target: StartMenu.StartMenuCompanion#RightCompanion > Grid#CompanionRoot > Border#AcrylicBorder
+    styles:
+      - Background:=$Glass
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+      - CornerRadius=22
+  - target: MenuFlyoutPresenter > Border
+    styles:
+      - Background:=$Glass
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+      - CornerRadius=16
+  - target: StartMenu.SearchBoxToggleButton > Grid > Border#BorderElement
+    styles:
+      - Background:=$GlassSoft
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=14
+  - target: Border#TaskbarSearchBackground
+    styles:
+      - Background:=$GlassSoft
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+      - CornerRadius=14
+  - target: Cortana.UI.Views.CortanaRichSearchBox#SearchTextBox, TextBlock#PlaceholderTextContentPresenter
+    styles:
+      - Foreground=#F2F2F2
+  - target: Border#ContentBorder@CommonStates > Grid#DroppedFlickerWorkaroundWrapper > Border
+    styles:
+      - Background@PointerOver:=$GlassHover
+      - BorderBrush@PointerOver:=$Rim
+      - BorderThickness=1
+      - CornerRadius=12
+  - target: StartMenu.FolderModal > Grid > Border
+    styles:
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=18
+  - target: AccountControl.View.AccountControlFlyout > Grid
+    styles:
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=18
+  - target: ToolTip > ContentPresenter#LayoutRoot
+    styles:
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=12
+  - target: TextBlock
+    styles:
+      - Foreground=#F2F2F2
+webContentStyles:
+  - target: body
+    styles:
+      - background: transparent !important
+      - color: #F2F2F2 !important
+  - target: .suggContainer, .groupContainer
+    styles:
+      - background: transparent !important
+  - target: .suggestion
+    styles:
+      - border-radius: 12px !important
+  - target: .suggestion:hover, .suggestion[aria-selected="true"]
+    styles:
+      - background: rgba(255, 255, 255, 0.12) !important
+  - target: ul.contextMenu
+    styles:
+      - background-color: rgba(30, 30, 30, 0.82) !important
+      - border: 1px solid rgba(255, 255, 255, 0.28) !important
+      - border-radius: 16px !important
+      - color: #F2F2F2 !important

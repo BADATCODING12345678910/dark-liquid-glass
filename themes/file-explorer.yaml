@@ -1,0 +1,81 @@
+# Dark Liquid Glass for File Explorer, including its menus.
+# Adapted from OS26 Liquid Glass by WasiXGamer, retuned to the shared dark tokens.
+# Paste into Windows 11 File Explorer Styler, textual mode. Set Theme to None first.
+# Also set Translucent background effect to Blur (AccentBlurBehind).
+# The standard Explorer layout is kept. More and the command bar stay visible.
+theme: ""
+backgroundTranslucentEffect: acrylicblur
+styleConstants:
+  - Glass=<WindhawkBlur BlurAmount="20" TintColor="#761E1E1E" FallbackColor="#E61E1E1E"/>
+  - GlassSoft=<WindhawkBlur BlurAmount="14" TintColor="#59141414" FallbackColor="#CC141414"/>
+  - GlassHover=<WindhawkBlur BlurAmount="12" TintColor="#33FFFFFF" FallbackColor="#33FFFFFF"/>
+  - Rim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.45"/><GradientStop Color="#14FFFFFF" Offset="0.7"/><GradientStop Color="#55FFFFFF" Offset="1"/></LinearGradientBrush>
+controlStyles:
+  - target: Grid#DetailsViewControlRootGrid, Grid#HomeViewRootGrid, FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid
+    styles:
+      - Background:=$GlassSoft
+      - CornerRadius=16
+  - target: CommandBar#FileExplorerCommandBar, CommandBar#FileExplorerSecondaryCommandBar
+    styles:
+      - Background=Transparent
+  - target: FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid, Grid#NavigationBarControlGrid
+    styles:
+      - Background=Transparent
+  - target: Grid#PART_LayoutRoot
+    styles:
+      - Background:=$GlassSoft
+      - CornerRadius=14
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+  - target: AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement
+    styles:
+      - Background:=$GlassSoft
+      - CornerRadius=14
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+  - target: TabViewItem > Grid#LayoutRoot
+    styles:
+      - CornerRadius=12
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+  - target: TabViewItem > Grid#LayoutRoot@CommonStates
+    styles:
+      - Background@Selected:=$GlassHover
+      - Background@PointerOverSelected:=$GlassHover
+      - Background@Normal:=$GlassSoft
+  - target: Grid#TabContainerGrid > Border > Button#AddButton
+    styles:
+      - Background:=$GlassSoft
+      - CornerRadius=10
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+  - target: Microsoft.UI.Xaml.Controls.AppBarButton, Microsoft.UI.Xaml.Controls.AppBarToggleButton
+    styles:
+      - Background:=$GlassSoft
+      - CornerRadius=12
+      - BorderThickness=1
+      - BorderBrush:=$Rim
+  - target: Microsoft.UI.Xaml.Controls.Grid#OuterOverflowContentRootV2
+    styles:
+      - Background:=$Glass
+      - CornerRadius=18
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+  - target: MenuFlyoutPresenter > Border
+    styles:
+      - RequestedTheme=Dark
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=16
+  - target: Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot
+    styles:
+      - Background:=$Glass
+      - BorderBrush:=$Rim
+      - BorderThickness=1
+      - CornerRadius=16
+  - target: ToolTip > ContentPresenter
+    styles:
+      - Background:=$Glass
+      - Foreground=#F2F2F2
+      - CornerRadius=10
