@@ -1,6 +1,6 @@
 # Dark Liquid Glass tokens
 
-The glass material is drawn by [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp). The styler themes do not paint a blur brush. They clear the panel fills so that material can show, and they use the same text and chip colors on every surface.
+The glass material is drawn by [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp). The same mod clears the panel fills so that material can show, and it uses the same text and chip colors on every surface.
 
 | Token | Value | Use |
 | --- | --- | --- |

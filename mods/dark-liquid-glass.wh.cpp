@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id dark-liquid-glass
 // @name Dark Liquid Glass
-// @description Draws refracting dark liquid glass behind the Windows 11 shell.
-// @version 1.0.0
+// @description Draws refracting dark liquid glass behind the Windows 11 shell and clears the panel fills so the glass can show.
+// @version 1.1.0
 // @author Dark Liquid Glass
 // @include explorer.exe
 // @include StartMenuExperienceHost.exe
@@ -12,7 +12,7 @@
 // @include SystemSettings.exe
 // @include notepad.exe
 // @architecture x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -ldxguid -luser32 -lgdi32 -ldwmapi -ld3d11 -ld2d1 -ldcomp -limm32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -ldxguid -luser32 -lgdi32 -ldwmapi -ld3d11 -ld2d1 -ldcomp -limm32 -luxtheme
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -24,9 +24,10 @@ The glass captures the pixels behind that surface, blurs them, and bends them
 along the edge with a displacement map. The wallpaper and the windows behind
 refract through the panel. This is a lens, not a blur brush.
 
-The surface itself has to be transparent. Use the theme files in this pack
-with the Windows 11 styler mods so the panel fills are cleared and the glass
-can show through.
+This mod also clears the shell panel fills, sets the dark text and chip
+colors, and darkens Win32 menus. Compile and enable this one mod. The Windows
+11 styler mods are not required. Disable those stylers if they are already
+installed, because only one XAML diagnostics consumer can run in explorer.exe.
 
 ## Surfaces
 
@@ -119,11 +120,28 @@ top-level windows.
 #include <unordered_map>
 #include <vector>
 
+#include <ocidl.h>
+#include <uxtheme.h>
+#include <windhawk_utils.h>
+
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
+#include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Shapes.h>
+#include <winrt/Microsoft.UI.h>
+#include <winrt/Microsoft.UI.Xaml.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.Shapes.h>
+#include <winrt/Windows.Foundation.Collections.h>
 
 namespace capture = winrt::Windows::Graphics::Capture;
 namespace directx = winrt::Windows::Graphics::DirectX;
@@ -545,8 +563,7 @@ void SetBackdrop(HWND hwnd, int backdrop) {
 void PrepareTargetWindow(HWND hwnd, bool classic) {
     SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
 
-    if (g_processName == L"explorer.exe" ||
-        g_processName == L"systemsettings.exe" || classic) {
+    if (IsKnownShellProcess() || classic) {
         MARGINS margins{-1, -1, -1, -1};
         DwmExtendFrameIntoClientArea(hwnd, &margins);
         SetBackdrop(hwnd, DWMSBT_NONE);
@@ -566,8 +583,7 @@ void RestoreTargetWindow(HWND hwnd) {
         return;
     }
     SetWindowDisplayAffinity(hwnd, WDA_NONE);
-    if (g_processName == L"explorer.exe" ||
-        g_processName == L"systemsettings.exe" || IsClassicProcess()) {
+    if (IsKnownShellProcess() || IsClassicProcess()) {
         SetBackdrop(hwnd, DWMSBT_AUTO);
     }
     if (IsClassicProcess() && g_setWindowCompositionAttribute) {
@@ -1268,9 +1284,1213 @@ void ThreadMain() {
     }
 }
 
+// Built-in XAML styling, dark menus, and backdrop hooks for Dark Liquid Glass.
+
+#ifndef __IVisualTreeServiceCallback_INTERFACE_DEFINED__
+#define E_UNKNOWNTYPE MAKE_HRESULT(SEVERITY_ERROR, FACILITY_XAML, 40L)
+_Check_return_ HRESULT InitializeXamlDiagnosticsEx(
+    _In_ LPCWSTR endPointName, _In_ DWORD pid, _In_ LPCWSTR wszDllXamlDiagnostics,
+    _In_ LPCWSTR wszTAPDllName, _In_ CLSID tapClsid,
+    _In_ LPCWSTR wszInitializationData);
+typedef MIDL_uhyper InstanceHandle;
+
+typedef enum VisualMutationType { Add = 0, Remove = 1 } VisualMutationType;
+
+typedef struct SourceInfo {
+    BSTR FileName;
+    unsigned int LineNumber;
+    unsigned int ColumnNumber;
+    unsigned int CharPosition;
+    BSTR Hash;
+} SourceInfo;
+
+typedef struct ParentChildRelation {
+    InstanceHandle Parent;
+    InstanceHandle Child;
+    unsigned int ChildIndex;
+} ParentChildRelation;
+
+typedef struct VisualElement {
+    InstanceHandle Handle;
+    SourceInfo SrcInfo;
+    BSTR Type;
+    BSTR Name;
+    unsigned int NumChildren;
+} VisualElement;
+
+typedef enum VisualElementState {
+    ErrorResolved = 0,
+    ErrorResourceNotFound = 1,
+    ErrorInvalidResource = 2
+} VisualElementState;
+
+typedef interface IVisualTreeServiceCallback IVisualTreeServiceCallback;
+#ifdef __CRT_UUID_DECL
+__CRT_UUID_DECL(IVisualTreeServiceCallback, 0xAA7A8931, 0x80E4, 0x4FEC, 0x8F, 0x3B, 0x55, 0x3F, 0x87, 0xB4, 0x96, 0x6E)
+#endif
+MIDL_INTERFACE("AA7A8931-80E4-4FEC-8F3B-553F87B4966E")
+IVisualTreeServiceCallback : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE OnVisualTreeChange(
+        ParentChildRelation relation, VisualElement element,
+        VisualMutationType mutationType) = 0;
+};
+
+typedef interface IVisualTreeServiceCallback2 IVisualTreeServiceCallback2;
+#ifdef __CRT_UUID_DECL
+__CRT_UUID_DECL(IVisualTreeServiceCallback2, 0xBAD9EB88, 0xAE77, 0x4397, 0xB9, 0x48, 0x5F, 0xA2, 0xDB, 0x0A, 0x19, 0xEA)
+#endif
+MIDL_INTERFACE("BAD9EB88-AE77-4397-B948-5FA2DB0A19EA")
+IVisualTreeServiceCallback2 : public IVisualTreeServiceCallback {
+    virtual HRESULT STDMETHODCALLTYPE OnElementStateChanged(
+        InstanceHandle element, VisualElementState elementState,
+        LPCWSTR context) = 0;
+};
+
+typedef interface IVisualTreeService IVisualTreeService;
+#ifdef __CRT_UUID_DECL
+__CRT_UUID_DECL(IVisualTreeService, 0xA593B11A, 0xD17F, 0x48BB, 0x8F, 0x66, 0x83, 0x91, 0x07, 0x31, 0xC8, 0xA5)
+#endif
+MIDL_INTERFACE("A593B11A-D17F-48BB-8F66-83910731C8A5")
+IVisualTreeService : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE AdviseVisualTreeChange(
+        IVisualTreeServiceCallback* pCallback) = 0;
+    virtual HRESULT STDMETHODCALLTYPE UnadviseVisualTreeChange(
+        IVisualTreeServiceCallback* pCallback) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetEnums(unsigned int* pCount,
+                                               void** ppEnums) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateInstance(BSTR typeName, BSTR value,
+                                                     InstanceHandle* pInstanceHandle) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetPropertyValuesChain(
+        InstanceHandle instanceHandle, unsigned int* pSourceCount,
+        void** ppPropertySources, unsigned int* pPropertyCount,
+        void** ppPropertyValues) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetProperty(InstanceHandle instanceHandle,
+                                                  InstanceHandle value,
+                                                  unsigned int propertyIndex) = 0;
+    virtual HRESULT STDMETHODCALLTYPE ClearProperty(InstanceHandle instanceHandle,
+                                                    unsigned int propertyIndex) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetCollectionCount(
+        InstanceHandle instanceHandle, unsigned int* pCollectionSize) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetCollectionElements(
+        InstanceHandle instanceHandle, unsigned int startIndex,
+        unsigned int* pElementCount, void** ppElementValues) = 0;
+    virtual HRESULT STDMETHODCALLTYPE AddChild(InstanceHandle parent,
+                                               InstanceHandle child,
+                                               unsigned int index) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RemoveChild(InstanceHandle parent,
+                                                  unsigned int index) = 0;
+    virtual HRESULT STDMETHODCALLTYPE ClearChildren(InstanceHandle parent) = 0;
+};
+
+typedef interface IXamlDiagnostics IXamlDiagnostics;
+#ifdef __CRT_UUID_DECL
+__CRT_UUID_DECL(IXamlDiagnostics, 0x18C9E2B6, 0x3F43, 0x4116, 0x9F, 0x2B, 0xFF, 0x93, 0x5D, 0x77, 0x70, 0xD2)
+#endif
+MIDL_INTERFACE("18C9E2B6-3F43-4116-9F2B-FF935D7770D2")
+IXamlDiagnostics : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetDispatcher(IInspectable** ppDispatcher) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetUiLayer(IInspectable** ppLayer) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetApplication(IInspectable** ppApplication) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetIInspectableFromHandle(
+        InstanceHandle instanceHandle, IInspectable** ppInstance) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetHandleFromIInspectable(
+        IInspectable* pInstance, InstanceHandle* pHandle) = 0;
+    virtual HRESULT STDMETHODCALLTYPE HitTest(RECT rect, unsigned int* pCount,
+                                              InstanceHandle** ppInstanceHandles) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RegisterInstance(
+        IInspectable* pInstance, InstanceHandle* pInstanceHandle) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetInitializationData(
+        BSTR* pInitializationData) = 0;
+};
+#endif
+
+static constexpr CLSID kClsidDarkLiquidGlassTap = {
+    0x8f3c1a72, 0x6d4b, 0x4e91, {0x9c, 0x2a, 0x7b, 0x5e, 0x0d, 0x18, 0x46, 0xf1}};
+
+struct StyleRule {
+    const wchar_t* processes;
+    const wchar_t* target;
+    const wchar_t* styles;
+};
+
+static const StyleRule kStyleRules[] = {
+    {L"explorer.exe", L"Taskbar.TaskbarFrame", L"RequestedTheme=Dark"},
+    {L"explorer.exe", L"Taskbar.TaskbarFrame > Grid#RootGrid", L"Margin=10,4,10,6"},
+    {L"explorer.exe",
+     L"Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid",
+     L"Background=Transparent;CornerRadius=18"},
+    {L"explorer.exe",
+     L"Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid > "
+     L"Rectangle#BackgroundFill",
+     L"Fill=Transparent"},
+    {L"explorer.exe",
+     L"Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid > "
+     L"Rectangle#BackgroundStroke",
+     L"Visibility=Collapsed"},
+    {L"explorer.exe", L"Rectangle#BackgroundStroke", L"Fill=Transparent"},
+    {L"explorer.exe",
+     L"TextBlock#TimeInnerTextBlock, TextBlock#DateInnerTextBlock, "
+     L"SystemTray.TextIconContent > Grid > SystemTray.AdaptiveTextBlock#Base > "
+     L"TextBlock",
+     L"Foreground=$Text"},
+    {L"explorer.exe",
+     L"Grid#IconPanel > TextBlock#LabelControl, "
+     L"Taskbar.TaskListLabeledButtonPanel > TextBlock#LabelControl",
+     L"Foreground=$Text"},
+    {L"explorer.exe",
+     L"Taskbar.TaskListButtonPanel@CommonStates > Grid > Border#BackgroundElement, "
+     L"Taskbar.TaskListButtonPanel@CommonStates > Border#BackgroundElement",
+     L"CornerRadius=12;Background@PointerOver=$Hover;Background@Pressed=$Pressed;"
+     L"Background@Checked=$Chip;Background@CheckedPointerOver=$Pressed"},
+    {L"explorer.exe",
+     L"SystemTray.NotifyIconView > Grid#ContainerGrid > "
+     L"ContentPresenter#ContentPresenter > Grid#ContentGrid > "
+     L"SystemTray.NotifyIconView#NotifyItemIcon",
+     L"CornerRadius=10"},
+    {L"explorer.exe", L"Border#TaskbarSearchBackground",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=12"},
+    {L"explorer.exe", L"Windows.UI.Xaml.Controls.FlyoutPresenter",
+     L"RequestedTheme=Dark;Background=Transparent;BorderThickness=0;CornerRadius="
+     L"18"},
+    {L"explorer.exe", L"MenuFlyoutPresenter",
+     L"RequestedTheme=Dark;CornerRadius=14"},
+    {L"explorer.exe", L"MenuFlyoutPresenter > Border",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=14"},
+    {L"explorer.exe",
+     L"Taskbar.TaskbarBackground#HoverFlyoutBackgroundControl > Grid > "
+     L"Rectangle#BackgroundFill",
+     L"Fill=Transparent"},
+    {L"explorer.exe",
+     L"Taskbar.TaskbarBackground#HoverFlyoutBackgroundControl > Grid > "
+     L"Rectangle#BackgroundStroke",
+     L"Fill=Transparent"},
+    {L"explorer.exe", L"Border#OverflowFlyoutBackgroundBorder",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=18"},
+    {L"explorer.exe",
+     L"WindowsInternal.ComposableShell.Experiences.Switcher.AltTab > "
+     L"Grid#ModalRootGrid > Border#BackgroundElement",
+     L"Background=Transparent;BorderThickness=0"},
+    {L"explorer.exe",
+     L"WindowsInternal.ComposableShell.Experiences.Switcher.AltTab > "
+     L"Grid#ModalRootGrid > Border#BackgroundElement > "
+     L"WindowsInternal.ComposableShell.Experiences.Switcher.SwitchItemList",
+     L"RequestedTheme=Dark;Background=Transparent;BorderThickness=0;CornerRadius="
+     L"18"},
+    {L"explorer.exe", L"Windows.UI.Xaml.Controls.Border#BackgroundDimmingLayer",
+     L"Background=#66000000"},
+    {L"explorer.exe", L"Border#VirtualDesktopBarBackground",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=18"},
+    {L"explorer.exe",
+     L"WindowsInternal.ComposableShell.Experiences.Switcher."
+     L"VirtualDesktopBarElement > Grid#GridElement > "
+     L"Border#VirtualDesktopSwitcherBackground",
+     L"Background=$Chip;CornerRadius=12"},
+    {L"explorer.exe", L"Windows.UI.Xaml.Controls.Border#SnapPickerBorder",
+     L"RequestedTheme=Dark;Background=Transparent;BorderThickness=0;CornerRadius="
+     L"18"},
+    {L"explorer.exe", L"Windows.UI.Xaml.Controls.Grid#ConfirmatorMainGrid",
+     L"RequestedTheme=Dark;Background=Transparent;CornerRadius=18;BorderThickness="
+     L"0"},
+    {L"explorer.exe", L"Windows.UI.Xaml.Controls.TextBlock#volumeLevelText",
+     L"Foreground=$Text"},
+    {L"explorer.exe",
+     L"Grid#IconPanel@RunningIndicatorStates > Rectangle#RunningIndicator, "
+     L"Taskbar.TaskListLabeledButtonPanel@RunningIndicatorStates > "
+     L"Rectangle#RunningIndicator",
+     L"Fill=#F5F5F7;RadiusX=2;RadiusY=2"},
+
+    {L"explorer.exe",
+     L"Grid#DetailsViewControlRootGrid, Grid#HomeViewRootGrid, "
+     L"FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid, "
+     L"FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid > "
+     L"Grid#GalleryRootGrid, StackPanel#DetailsViewThumbnail > Grid",
+     L"Background=Transparent"},
+    {L"explorer.exe",
+     L"CommandBar#FileExplorerCommandBar, CommandBar#FileExplorerSecondaryCommandBar",
+     L"Background=Transparent"},
+    {L"explorer.exe",
+     L"FileExplorerExtensions.CommandBarControl_Wave1 > Grid, "
+     L"Grid#CommandBarControlRootGrid, Grid#NavigationBarControlGrid",
+     L"Background=Transparent;BorderThickness=0"},
+    {L"explorer.exe", L"Grid#PART_LayoutRoot",
+     L"Background=$Chip;CornerRadius=12;BorderThickness=0"},
+    {L"explorer.exe",
+     L"AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox > "
+     L"Grid@CommonStates > Border#BorderElement",
+     L"Background=$Chip;CornerRadius=12;BorderThickness=0;Foreground=$Text"},
+    {L"explorer.exe", L"TabViewItem > Grid#LayoutRoot > Canvas",
+     L"Visibility=Collapsed"},
+    {L"explorer.exe", L"TabViewItem > Grid#LayoutRoot > Grid#TabContainer",
+     L"Background=Transparent;BorderThickness=0"},
+    {L"explorer.exe", L"TabViewItem > Grid#LayoutRoot",
+     L"CornerRadius=12;BorderThickness=0"},
+    {L"explorer.exe", L"TabViewItem > Grid#LayoutRoot@CommonStates",
+     L"Background@Selected=$Selected;Background@PointerOverSelected=$Selected;"
+     L"Background@Normal=Transparent;Background@PointerOver=$Hover"},
+    {L"explorer.exe",
+     L"Grid#TabContainer > ContentPresenter > StackPanel > TextBlock",
+     L"Foreground=$Text"},
+    {L"explorer.exe", L"Grid#TabContainerGrid > Border > Button#AddButton",
+     L"Background=$Chip;CornerRadius=10;BorderThickness=0"},
+    {L"explorer.exe",
+     L"Microsoft.UI.Xaml.Controls.AppBarButton, "
+     L"Microsoft.UI.Xaml.Controls.AppBarToggleButton",
+     L"Background=Transparent;CornerRadius=10;BorderThickness=0"},
+    {L"explorer.exe",
+     L"CommandBarOverflowPresenter#SecondaryItemsControl > Grid#LayoutRoot, "
+     L"Microsoft.UI.Xaml.Controls.Grid#OuterOverflowContentRootV2",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=14"},
+    {L"explorer.exe",
+     L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > "
+     L"Grid#LayoutRoot > Grid#OuterContentRoot",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=14"},
+    {L"explorer.exe", L"ToolTip > ContentPresenter",
+     L"Background=$Chip;Foreground=$Text;CornerRadius=10"},
+
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"Grid",
+     L"RequestedTheme=Dark"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"Border#AcrylicBorder",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=18"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"Border#AcrylicOverlay",
+     L"Visibility=Collapsed"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"Border#LayerBorder, Border#AccentLayerBorder", L"Visibility=Collapsed"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"Border#AppBorder, Border#AccentAppBorder",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=18"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"Border#dropshadow, Border#StartDropShadow, Border#RootGridDropShadow, "
+     L"Border#DropShadow",
+     L"CornerRadius=18"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"StartMenu.StartMenuCompanion#RightCompanion > Grid#CompanionRoot > "
+     L"Border#AcrylicBorder",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=18"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"MenuFlyoutPresenter > Border",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=14"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"StartMenu.SearchBoxToggleButton > Grid > Border#BorderElement, "
+     L"StartDocked.SearchBoxToggleButton#StartMenuSearchBox > Grid > "
+     L"Border#BorderElement, StartDocked.SearchBoxToggleButton > Grid > "
+     L"Border#BorderElement",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=12"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"Border#TaskbarSearchBackground",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=12"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"Cortana.UI.Views.CortanaRichSearchBox#SearchTextBox, "
+     L"TextBlock#PlaceholderTextContentPresenter",
+     L"Foreground=$Text"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"Button#ShowAllAppsButton > ContentPresenter@CommonStates, "
+     L"Button#CloseAllAppsButton > ContentPresenter@CommonStates",
+     L"Background@Normal=$Chip;Background@PointerOver=$Hover;BorderThickness=0;"
+     L"CornerRadius=12"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"StartDocked.NavigationPaneButton#UserTileButton > Grid@CommonStates > "
+     L"Border, StartDocked.AppListViewItem > Grid@CommonStates > Border, "
+     L"StartDocked.NavigationPaneButton#PowerButton > Grid@CommonStates > Border, "
+     L"StartDocked.AllAppsGridListViewItem > Grid@CommonStates > Border",
+     L"Background@PointerOver=$Hover;BorderThickness=0;CornerRadius=12"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"Border#ContentBorder@CommonStates > Grid#DroppedFlickerWorkaroundWrapper > "
+     L"Border",
+     L"Background@PointerOver=$Hover;BorderThickness=0;CornerRadius=12"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"StartMenu.FolderModal > Grid > Border",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=16"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"AccountControl.View.AccountControlFlyout > Grid",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=16"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"ToolTip > ContentPresenter#LayoutRoot",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=10"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"TextBlock",
+     L"Foreground=$Text"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"FontIcon > Grid > TextBlock",
+     L"Foreground=$Text"},
+    {L"startmenuexperiencehost.exe,searchhost.exe", L"Grid#WebViewGrid",
+     L"Background=Transparent"},
+    {L"startmenuexperiencehost.exe,searchhost.exe",
+     L"WebView2Standalone.Controls.WebView2, Microsoft.UI.Xaml.Controls.WebView2",
+     L"Background=Transparent"},
+
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Grid#NotificationCenterGrid",
+     L"RequestedTheme=Dark;CornerRadius=18;BorderThickness=0;Background="
+     L"Transparent"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Grid#CalendarCenterGrid",
+     L"RequestedTheme=Dark;CornerRadius=18;BorderThickness=0;Background="
+     L"Transparent"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Grid#ControlCenterRegion",
+     L"RequestedTheme=Dark;CornerRadius=18;BorderThickness=0;Background="
+     L"Transparent"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Grid#MediaTransportControlsRegion",
+     L"CornerRadius=14;BorderThickness=0;Background=$Chip"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Border#ToastBackgroundBorder, Border#ToastBackgroundBorder2",
+     L"RequestedTheme=Dark;BorderThickness=0;CornerRadius=16;Background="
+     L"Transparent"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Border#JumpListRestyledAcrylic",
+     L"Background=Transparent;BorderThickness=0;CornerRadius=16"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"Border#ItemOpaquePlating",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=14"},
+    {L"shellexperiencehost.exe,shellhost.exe,explorer.exe",
+     L"ControlCenter.PaginatedToggleButton > ContentPresenter#ContentPresenter",
+     L"CornerRadius=14;Background=$Chip;BorderThickness=0"},
+    {L"shellexperiencehost.exe,shellhost.exe", L"TextBlock", L"Foreground=$Text"},
+
+    {L"systemsettings.exe", L"Grid#PaneRoot",
+     L"RequestedTheme=Dark;Background=Transparent;BorderThickness=0"},
+    {L"systemsettings.exe", L"Grid#TitleBar, Border#TitleBarBackground",
+     L"Background=Transparent"},
+    {L"systemsettings.exe", L"SplitView#RootSplitView",
+     L"PaneBorderThickness=0;BorderThickness=0"},
+    {L"systemsettings.exe",
+     L"SplitView#RootSplitView > Grid > Grid#ContentRoot, SplitView#RootSplitView "
+     L"> Grid > Grid#ContentRoot > Border > Grid#ContentGrid, Grid#ContentRoot, "
+     L"Frame#PermanentNavRootFrame",
+     L"RequestedTheme=Dark;Background=Transparent;BorderThickness=0"},
+    {L"systemsettings.exe",
+     L"SystemSettings.View.SettingsExpander > Grid > "
+     L"SystemSettings.View.ExpanderToggleButton#ContainerButton > "
+     L"ContentPresenter#ContentPresenter",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=12"},
+    {L"systemsettings.exe",
+     L"SystemSettings.View.SettingsExpander > Grid > "
+     L"ContentPresenter#RevealedContent",
+     L"Background=$Chip;CornerRadius=12"},
+    {L"systemsettings.exe",
+     L"TextBox#CommandSearchTextBox, TextBox#CommandSearchTextBox > Grid > "
+     L"Border#BorderElement",
+     L"Background=$Chip;BorderThickness=0;CornerRadius=12;Foreground=$Text"},
+    {L"systemsettings.exe", L"Border#PopupBorder, MenuFlyoutPresenter",
+     L"RequestedTheme=Dark;Background=Transparent;BorderThickness=0;CornerRadius="
+     L"14"},
+};
+
+struct ElementInfo {
+    InstanceHandle parent = 0;
+    std::wstring type;
+    std::wstring name;
+};
+
+std::mutex g_styleMutex;
+std::unordered_map<InstanceHandle, ElementInfo> g_elements;
+std::unordered_map<InstanceHandle, winrt::Windows::Foundation::IInspectable>
+    g_inspectables;
+std::thread g_styleThread;
+std::atomic<bool> g_uwpTapReady{false};
+std::atomic<bool> g_winuiTapReady{false};
+bool g_inInjectTap = false;
+
+using SetPreferredAppMode_t = int(WINAPI*)(int);
+using FlushMenuThemes_t = void(WINAPI*)();
+SetPreferredAppMode_t g_setPreferredAppMode = nullptr;
+FlushMenuThemes_t g_flushMenuThemes = nullptr;
+
+using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
+DwmSetWindowAttribute_t DwmSetWindowAttribute_Original = nullptr;
+
+std::wstring TrimCopy(std::wstring value) {
+    while (!value.empty() && iswspace(value.front())) {
+        value.erase(value.begin());
+    }
+    while (!value.empty() && iswspace(value.back())) {
+        value.pop_back();
+    }
+    return value;
+}
+
+std::vector<std::wstring> SplitKeepEmpty(const std::wstring& text, wchar_t sep) {
+    std::vector<std::wstring> parts;
+    std::wstring current;
+    for (wchar_t ch : text) {
+        if (ch == sep) {
+            parts.push_back(TrimCopy(current));
+            current.clear();
+        } else {
+            current.push_back(ch);
+        }
+    }
+    parts.push_back(TrimCopy(current));
+    return parts;
+}
+
+std::wstring ExpandConstants(std::wstring value) {
+    const std::pair<const wchar_t*, const wchar_t*> constants[] = {
+        {L"$Chip", L"#28FFFFFF"},     {L"$Hover", L"#1FFFFFFF"},
+        {L"$Pressed", L"#33FFFFFF"},  {L"$Selected", L"#33FFFFFF"},
+        {L"$Text", L"#F5F5F7"},       {L"$Muted", L"#A1A1A6"},
+    };
+    for (const auto& item : constants) {
+        size_t pos = 0;
+        while ((pos = value.find(item.first, pos)) != std::wstring::npos) {
+            value.replace(pos, wcslen(item.first), item.second);
+            pos += wcslen(item.second);
+        }
+    }
+    return value;
+}
+
+bool ProcessListContains(const wchar_t* processes) {
+    if (!processes || !*processes) {
+        return true;
+    }
+    std::wstring list = processes;
+    for (auto& part : SplitKeepEmpty(list, L',')) {
+        if (_wcsicmp(part.c_str(), g_processName.c_str()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool TypeMatches(const std::wstring& actual, const std::wstring& wanted) {
+    if (wanted.empty()) {
+        return true;
+    }
+    if (_wcsicmp(actual.c_str(), wanted.c_str()) == 0) {
+        return true;
+    }
+    if (actual.size() > wanted.size() + 1 &&
+        actual[actual.size() - wanted.size() - 1] == L'.' &&
+        _wcsicmp(actual.c_str() + actual.size() - wanted.size(),
+                 wanted.c_str()) == 0) {
+        return true;
+    }
+    return false;
+}
+
+struct TargetSegment {
+    std::wstring type;
+    std::wstring name;
+    std::wstring stateGroup;
+};
+
+TargetSegment ParseSegment(std::wstring text) {
+    TargetSegment segment;
+    size_t at = text.find(L'@');
+    if (at != std::wstring::npos) {
+        segment.stateGroup = text.substr(at + 1);
+        text.resize(at);
+    }
+    size_t hash = text.find(L'#');
+    if (hash != std::wstring::npos) {
+        segment.type = text.substr(0, hash);
+        segment.name = text.substr(hash + 1);
+    } else {
+        segment.type = text;
+    }
+    return segment;
+}
+
+bool SegmentMatches(const ElementInfo& info, const TargetSegment& segment) {
+    if (!segment.name.empty() &&
+        _wcsicmp(info.name.c_str(), segment.name.c_str()) != 0) {
+        return false;
+    }
+    return TypeMatches(info.type, segment.type);
+}
+
+bool MatchTargetChain(InstanceHandle handle, const std::wstring& target,
+                      InstanceHandle* stateHost) {
+    auto alternatives = SplitKeepEmpty(target, L',');
+    for (const auto& alternative : alternatives) {
+        auto parts = SplitKeepEmpty(alternative, L'>');
+        InstanceHandle current = handle;
+        bool matched = true;
+        InstanceHandle foundStateHost = 0;
+        for (int i = static_cast<int>(parts.size()) - 1; i >= 0; --i) {
+            auto it = g_elements.find(current);
+            if (it == g_elements.end()) {
+                matched = false;
+                break;
+            }
+            TargetSegment segment = ParseSegment(parts[i]);
+            if (!SegmentMatches(it->second, segment)) {
+                matched = false;
+                break;
+            }
+            if (!segment.stateGroup.empty()) {
+                foundStateHost = current;
+            }
+            if (i > 0) {
+                current = it->second.parent;
+                if (!current) {
+                    matched = false;
+                    break;
+                }
+            }
+        }
+        if (matched) {
+            if (stateHost) {
+                *stateHost = foundStateHost;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+winrt::Windows::UI::Color ParseUiColor(const std::wstring& text) {
+    std::wstring value = text;
+    if (!value.empty() && value[0] == L'#') {
+        value.erase(value.begin());
+    }
+    unsigned int raw = 0;
+    if (value.size() == 6) {
+        raw = 0xFF000000u | wcstoul(value.c_str(), nullptr, 16);
+    } else {
+        raw = wcstoul(value.c_str(), nullptr, 16);
+    }
+    return winrt::Windows::UI::Color{
+        static_cast<uint8_t>((raw >> 24) & 0xFF),
+        static_cast<uint8_t>((raw >> 16) & 0xFF),
+        static_cast<uint8_t>((raw >> 8) & 0xFF),
+        static_cast<uint8_t>(raw & 0xFF)};
+}
+
+winrt::Windows::UI::Color ParseMuxColor(const std::wstring& text) {
+    return ParseUiColor(text);
+}
+
+std::wstring BrushColorText(std::wstring value) {
+    value = ExpandConstants(TrimCopy(value));
+    if (_wcsicmp(value.c_str(), L"Transparent") == 0) {
+        return L"#00000000";
+    }
+    size_t color = value.find(L"Color=");
+    if (color != std::wstring::npos) {
+        size_t start = value.find(L'#', color);
+        size_t end = value.find_first_of(L"\"' >", start);
+        if (start != std::wstring::npos) {
+            return value.substr(start, end == std::wstring::npos ? std::wstring::npos
+                                                                 : end - start);
+        }
+    }
+    return value;
+}
+
+winrt::Windows::UI::Xaml::Media::Brush MakeWuxBrush(const std::wstring& value) {
+    std::wstring color = BrushColorText(value);
+    if (color == L"#00000000") {
+        return winrt::Windows::UI::Xaml::Media::SolidColorBrush(
+            winrt::Windows::UI::Colors::Transparent());
+    }
+    return winrt::Windows::UI::Xaml::Media::SolidColorBrush(ParseUiColor(color));
+}
+
+winrt::Microsoft::UI::Xaml::Media::Brush MakeMuxBrush(const std::wstring& value) {
+    std::wstring color = BrushColorText(value);
+    if (color == L"#00000000") {
+        return winrt::Microsoft::UI::Xaml::Media::SolidColorBrush(
+            winrt::Windows::UI::Colors::Transparent());
+    }
+    return winrt::Microsoft::UI::Xaml::Media::SolidColorBrush(ParseMuxColor(color));
+}
+
+winrt::Windows::UI::Xaml::Thickness ParseWuxThickness(const std::wstring& text) {
+    auto parts = SplitKeepEmpty(text, L',');
+    double v[4] = {0, 0, 0, 0};
+    if (parts.size() == 1) {
+        v[0] = v[1] = v[2] = v[3] = wcstod(parts[0].c_str(), nullptr);
+    } else if (parts.size() == 2) {
+        v[0] = v[2] = wcstod(parts[0].c_str(), nullptr);
+        v[1] = v[3] = wcstod(parts[1].c_str(), nullptr);
+    } else if (parts.size() >= 4) {
+        for (int i = 0; i < 4; ++i) {
+            v[i] = wcstod(parts[i].c_str(), nullptr);
+        }
+    }
+    return {v[0], v[1], v[2], v[3]};
+}
+
+winrt::Microsoft::UI::Xaml::Thickness ParseMuxThickness(const std::wstring& text) {
+    auto t = ParseWuxThickness(text);
+    return {t.Left, t.Top, t.Right, t.Bottom};
+}
+
+winrt::Windows::UI::Xaml::CornerRadius ParseWuxRadius(const std::wstring& text) {
+    double radius = wcstod(text.c_str(), nullptr);
+    return {radius, radius, radius, radius};
+}
+
+winrt::Microsoft::UI::Xaml::CornerRadius ParseMuxRadius(const std::wstring& text) {
+    double radius = wcstod(text.c_str(), nullptr);
+    return {radius, radius, radius, radius};
+}
+
+void ApplyProperty(winrt::Windows::Foundation::IInspectable const& inspectable,
+                   const std::wstring& property, const std::wstring& rawValue) {
+    std::wstring value = ExpandConstants(rawValue);
+    try {
+        if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::FrameworkElement>()) {
+            if (property == L"RequestedTheme") {
+                mux.RequestedTheme(value == L"Dark"
+                                       ? winrt::Microsoft::UI::Xaml::ElementTheme::Dark
+                                       : winrt::Microsoft::UI::Xaml::ElementTheme::Light);
+            } else if (property == L"Visibility") {
+                mux.Visibility(value == L"Collapsed"
+                                   ? winrt::Microsoft::UI::Xaml::Visibility::Collapsed
+                                   : winrt::Microsoft::UI::Xaml::Visibility::Visible);
+            } else if (property == L"Margin") {
+                mux.Margin(ParseMuxThickness(value));
+            }
+        }
+        if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::FrameworkElement>()) {
+            if (property == L"RequestedTheme") {
+                wux.RequestedTheme(value == L"Dark"
+                                       ? winrt::Windows::UI::Xaml::ElementTheme::Dark
+                                       : winrt::Windows::UI::Xaml::ElementTheme::Light);
+            } else if (property == L"Visibility") {
+                wux.Visibility(value == L"Collapsed"
+                                   ? winrt::Windows::UI::Xaml::Visibility::Collapsed
+                                   : winrt::Windows::UI::Xaml::Visibility::Visible);
+            } else if (property == L"Margin") {
+                wux.Margin(ParseWuxThickness(value));
+            }
+        }
+
+        if (property == L"Background") {
+            if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Panel>()) {
+                mux.Background(MakeMuxBrush(value));
+            } else if (auto muxb =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Border>()) {
+                muxb.Background(MakeMuxBrush(value));
+            } else if (auto muxc =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Control>()) {
+                muxc.Background(MakeMuxBrush(value));
+            } else if (auto muxp = inspectable.try_as<
+                           winrt::Microsoft::UI::Xaml::Controls::ContentPresenter>()) {
+                muxp.Background(MakeMuxBrush(value));
+            }
+            if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Panel>()) {
+                wux.Background(MakeWuxBrush(value));
+            } else if (auto wuxb =
+                           inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Border>()) {
+                wuxb.Background(MakeWuxBrush(value));
+            } else if (auto wuxc =
+                           inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Control>()) {
+                wuxc.Background(MakeWuxBrush(value));
+            } else if (auto wuxp = inspectable.try_as<
+                           winrt::Windows::UI::Xaml::Controls::ContentPresenter>()) {
+                wuxp.Background(MakeWuxBrush(value));
+            }
+        } else if (property == L"Fill") {
+            if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::Shapes::Shape>()) {
+                mux.Fill(MakeMuxBrush(value));
+            }
+            if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::Shapes::Shape>()) {
+                wux.Fill(MakeWuxBrush(value));
+            }
+        } else if (property == L"Foreground") {
+            if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::TextBlock>()) {
+                mux.Foreground(MakeMuxBrush(value));
+            } else if (auto muxc =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Control>()) {
+                muxc.Foreground(MakeMuxBrush(value));
+            } else if (auto muxp = inspectable.try_as<
+                           winrt::Microsoft::UI::Xaml::Controls::ContentPresenter>()) {
+                muxp.Foreground(MakeMuxBrush(value));
+            }
+            if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::Controls::TextBlock>()) {
+                wux.Foreground(MakeWuxBrush(value));
+            } else if (auto wuxc =
+                           inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Control>()) {
+                wuxc.Foreground(MakeWuxBrush(value));
+            } else if (auto wuxp = inspectable.try_as<
+                           winrt::Windows::UI::Xaml::Controls::ContentPresenter>()) {
+                wuxp.Foreground(MakeWuxBrush(value));
+            }
+        } else if (property == L"CornerRadius") {
+            if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Border>()) {
+                mux.CornerRadius(ParseMuxRadius(value));
+            } else if (auto muxc =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Control>()) {
+                muxc.CornerRadius(ParseMuxRadius(value));
+            } else if (auto muxg =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Grid>()) {
+                muxg.CornerRadius(ParseMuxRadius(value));
+            }
+            if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Border>()) {
+                wux.CornerRadius(ParseWuxRadius(value));
+            } else if (auto wuxc =
+                           inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Control>()) {
+                wuxc.CornerRadius(ParseWuxRadius(value));
+            } else if (auto wuxg =
+                           inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Grid>()) {
+                wuxg.CornerRadius(ParseWuxRadius(value));
+            }
+        } else if (property == L"BorderThickness") {
+            if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Border>()) {
+                mux.BorderThickness(ParseMuxThickness(value));
+            } else if (auto muxc =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Control>()) {
+                muxc.BorderThickness(ParseMuxThickness(value));
+            } else if (auto muxg =
+                           inspectable.try_as<winrt::Microsoft::UI::Xaml::Controls::Grid>()) {
+                muxg.BorderThickness(ParseMuxThickness(value));
+            }
+            if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Border>()) {
+                wux.BorderThickness(ParseWuxThickness(value));
+            } else if (auto wuxc =
+                           inspectable.try_as<winrt::Windows::UI::Xaml::Controls::Control>()) {
+                wuxc.BorderThickness(ParseWuxThickness(value));
+            }
+        } else if (property == L"RadiusX" || property == L"RadiusY") {
+            double number = wcstod(value.c_str(), nullptr);
+            if (auto mux = inspectable.try_as<
+                    winrt::Microsoft::UI::Xaml::Shapes::Rectangle>()) {
+                if (property == L"RadiusX") {
+                    mux.RadiusX(number);
+                } else {
+                    mux.RadiusY(number);
+                }
+            }
+            if (auto wux =
+                    inspectable.try_as<winrt::Windows::UI::Xaml::Shapes::Rectangle>()) {
+                if (property == L"RadiusX") {
+                    wux.RadiusX(number);
+                } else {
+                    wux.RadiusY(number);
+                }
+            }
+        } else if (property == L"PaneBorderThickness") {
+            if (auto mux = inspectable.try_as<
+                    winrt::Microsoft::UI::Xaml::Controls::SplitView>()) {
+                mux.BorderThickness(ParseMuxThickness(value));
+            }
+            if (auto wux = inspectable.try_as<
+                    winrt::Windows::UI::Xaml::Controls::SplitView>()) {
+                wux.BorderThickness(ParseWuxThickness(value));
+            }
+        }
+    } catch (...) {
+    }
+}
+
+std::wstring CurrentVisualState(
+    winrt::Windows::Foundation::IInspectable const& inspectable,
+    const std::wstring& groupName) {
+    try {
+        if (auto mux = inspectable.try_as<winrt::Microsoft::UI::Xaml::FrameworkElement>()) {
+            auto groups =
+                winrt::Microsoft::UI::Xaml::VisualStateManager::GetVisualStateGroups(mux);
+            for (uint32_t i = 0; i < groups.Size(); ++i) {
+                auto group = groups.GetAt(i);
+                if (groupName.empty() || group.Name() == groupName) {
+                    if (auto state = group.CurrentState()) {
+                        return state.Name().c_str();
+                    }
+                }
+            }
+        }
+        if (auto wux = inspectable.try_as<winrt::Windows::UI::Xaml::FrameworkElement>()) {
+            auto groups =
+                winrt::Windows::UI::Xaml::VisualStateManager::GetVisualStateGroups(wux);
+            for (uint32_t i = 0; i < groups.Size(); ++i) {
+                auto group = groups.GetAt(i);
+                if (groupName.empty() || group.Name() == groupName) {
+                    if (auto state = group.CurrentState()) {
+                        return state.Name().c_str();
+                    }
+                }
+            }
+        }
+    } catch (...) {
+    }
+    return {};
+}
+
+void ApplyRuleStyles(winrt::Windows::Foundation::IInspectable const& inspectable,
+                     const wchar_t* styles, const std::wstring& currentState,
+                     bool stateSensitive) {
+    for (auto& assignment : SplitKeepEmpty(styles, L';')) {
+        size_t eq = assignment.find(L'=');
+        if (eq == std::wstring::npos) {
+            continue;
+        }
+        std::wstring property = TrimCopy(assignment.substr(0, eq));
+        std::wstring value = TrimCopy(assignment.substr(eq + 1));
+        if (!property.empty() && property.back() == L':') {
+            property.pop_back();
+        }
+        size_t at = property.find(L'@');
+        std::wstring state;
+        if (at != std::wstring::npos) {
+            state = property.substr(at + 1);
+            property.resize(at);
+        }
+        if (stateSensitive) {
+            if (state.empty()) {
+                continue;
+            }
+            if (_wcsicmp(state.c_str(), currentState.c_str()) != 0) {
+                continue;
+            }
+        } else if (!state.empty()) {
+            continue;
+        }
+        ApplyProperty(inspectable, property, value);
+    }
+}
+
+void ApplyMatchingRules(InstanceHandle handle,
+                        winrt::Windows::Foundation::IInspectable const& inspectable,
+                        bool stateOnly = false) {
+    for (const auto& rule : kStyleRules) {
+        if (!ProcessListContains(rule.processes)) {
+            continue;
+        }
+        InstanceHandle stateHost = 0;
+        if (!MatchTargetChain(handle, rule.target, &stateHost)) {
+            continue;
+        }
+        bool hasStateStyles = wcsstr(rule.styles, L"@") != nullptr;
+        if (!stateOnly) {
+            ApplyRuleStyles(inspectable, rule.styles, L"", false);
+        }
+        if (hasStateStyles) {
+            std::wstring group;
+            auto alternatives = SplitKeepEmpty(rule.target, L',');
+            for (const auto& alternative : alternatives) {
+                for (const auto& part : SplitKeepEmpty(alternative, L'>')) {
+                    auto segment = ParseSegment(part);
+                    if (!segment.stateGroup.empty()) {
+                        group = segment.stateGroup;
+                    }
+                }
+            }
+            winrt::Windows::Foundation::IInspectable host = inspectable;
+            if (stateHost) {
+                auto it = g_inspectables.find(stateHost);
+                if (it != g_inspectables.end()) {
+                    host = it->second;
+                }
+            }
+            ApplyRuleStyles(inspectable, rule.styles, CurrentVisualState(host, group),
+                            true);
+        }
+    }
+}
+
+void ApplySettingsThemeResources() {
+    if (g_processName != L"systemsettings.exe") {
+        return;
+    }
+    try {
+        auto resources = winrt::Microsoft::UI::Xaml::Application::Current().Resources();
+        const wchar_t* keys[] = {
+            L"AcrylicTint",
+            L"AcrylicFallback",
+            L"WindowCaptionBackground",
+            L"WindowCaptionBackgroundDisabled",
+            L"SolidBackgroundFillColorBase",
+            L"SolidBackgroundFillColorSecondary",
+            L"LayerFillColorDefault",
+            L"ApplicationPageBackgroundThemeBrush",
+            L"CardStrokeColorDefault",
+            L"MenuFlyoutPresenterBackground",
+        };
+        auto transparent = MakeMuxBrush(L"#00000000");
+        auto chip = MakeMuxBrush(L"#28FFFFFF");
+        auto text = MakeMuxBrush(L"#F5F5F7");
+        auto muted = MakeMuxBrush(L"#A1A1A6");
+        for (auto* key : keys) {
+            resources.Insert(winrt::box_value(key), transparent);
+        }
+        resources.Insert(winrt::box_value(L"CardBackgroundFillColorDefault"), chip);
+        resources.Insert(winrt::box_value(L"TextFillColorPrimary"), text);
+        resources.Insert(winrt::box_value(L"TextFillColorSecondary"), muted);
+    } catch (...) {
+    }
+}
+
+class StyleWatcher
+    : public winrt::implements<StyleWatcher, IVisualTreeServiceCallback2,
+                               winrt::non_agile> {
+   public:
+    explicit StyleWatcher(winrt::com_ptr<IXamlDiagnostics> diagnostics)
+        : diagnostics_(std::move(diagnostics)) {}
+
+    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(
+        ParentChildRelation relation, VisualElement element,
+        VisualMutationType mutationType) override try {
+        if (mutationType == Add) {
+            winrt::Windows::Foundation::IInspectable inspectable;
+            winrt::check_hresult(diagnostics_->GetIInspectableFromHandle(
+                element.Handle,
+                reinterpret_cast<::IInspectable**>(winrt::put_abi(inspectable))));
+            {
+                std::lock_guard lock(g_styleMutex);
+                ElementInfo info;
+                info.parent = relation.Parent;
+                info.type = element.Type ? element.Type : L"";
+                info.name = element.Name ? element.Name : L"";
+                if (info.name.empty()) {
+                    if (auto mux = inspectable.try_as<
+                            winrt::Microsoft::UI::Xaml::FrameworkElement>()) {
+                        info.name = mux.Name().c_str();
+                    } else if (auto wux = inspectable.try_as<
+                                   winrt::Windows::UI::Xaml::FrameworkElement>()) {
+                        info.name = wux.Name().c_str();
+                    }
+                }
+                g_elements[element.Handle] = std::move(info);
+                g_inspectables[element.Handle] = inspectable;
+            }
+            ApplySettingsThemeResources();
+            std::lock_guard lock(g_styleMutex);
+            ApplyMatchingRules(element.Handle, inspectable);
+        } else if (mutationType == Remove) {
+            std::lock_guard lock(g_styleMutex);
+            g_elements.erase(element.Handle);
+            g_inspectables.erase(element.Handle);
+        }
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+
+    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle,
+                                                    VisualElementState,
+                                                    LPCWSTR) noexcept override {
+        return S_OK;
+    }
+
+   private:
+    winrt::com_ptr<IXamlDiagnostics> diagnostics_;
+};
+
+class StyleTap : public winrt::implements<StyleTap, IObjectWithSite, winrt::non_agile> {
+   public:
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) override try {
+        if (service_ && watcher_) {
+            service_->UnadviseVisualTreeChange(watcher_.get());
+        }
+        service_ = nullptr;
+        if (site) {
+            site->QueryInterface(__uuidof(IVisualTreeService), service_.put_void());
+        }
+        watcher_ = nullptr;
+        if (service_) {
+            watcher_ = winrt::make_self<StyleWatcher>(service_.as<IXamlDiagnostics>());
+            winrt::check_hresult(service_->AdviseVisualTreeChange(watcher_.get()));
+            ApplySettingsThemeResources();
+        }
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** site) noexcept override {
+        return service_.as(riid, site);
+    }
+
+   private:
+    winrt::com_ptr<IVisualTreeService> service_;
+    winrt::com_ptr<StyleWatcher> watcher_;
+};
+
+template <typename T>
+struct StyleFactory : winrt::implements<StyleFactory<T>, IClassFactory, winrt::non_agile> {
+    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid,
+                                             void** object) override try {
+        if (outer) {
+            return CLASS_E_NOAGGREGATION;
+        }
+        *object = nullptr;
+        return winrt::make<T>().as(riid, object);
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+
+    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
+};
+
+extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID riid,
+                                            LPVOID* object) try {
+    if (clsid == kClsidDarkLiquidGlassTap) {
+        *object = nullptr;
+        return winrt::make<StyleFactory<StyleTap>>().as(riid, object);
+    }
+    return CLASS_E_CLASSNOTAVAILABLE;
+} catch (...) {
+    return winrt::to_hresult();
+}
+
+extern "C" HRESULT WINAPI DllCanUnloadNow() {
+    return winrt::get_module_lock() ? S_FALSE : S_OK;
+}
+
+HMODULE CurrentModuleHandle() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&DllGetClassObject), &module);
+    return module;
+}
+
+bool InjectTapFromModule(HMODULE module, const wchar_t* connectionPrefix,
+                         bool enumerate) {
+    if (!module) {
+        return false;
+    }
+    WCHAR location[MAX_PATH]{};
+    if (!GetModuleFileNameW(CurrentModuleHandle(), location, ARRAYSIZE(location))) {
+        return false;
+    }
+    auto initialize = reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(
+        GetProcAddress(module, "InitializeXamlDiagnosticsEx"));
+    if (!initialize) {
+        return false;
+    }
+    g_inInjectTap = true;
+    HRESULT hr = E_FAIL;
+    if (!enumerate) {
+        hr = initialize(connectionPrefix, GetCurrentProcessId(), nullptr, location,
+                        kClsidDarkLiquidGlassTap, nullptr);
+    } else {
+        for (int i = 0; i < 64; ++i) {
+            WCHAR connection[128]{};
+            wsprintfW(connection, L"%s%d", connectionPrefix, i + 1);
+            hr = initialize(connection, GetCurrentProcessId(), L"", location,
+                            kClsidDarkLiquidGlassTap, nullptr);
+            if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
+                break;
+            }
+        }
+    }
+    g_inInjectTap = false;
+    return SUCCEEDED(hr);
+}
+
+void TryInjectTaps() {
+    if (!g_uwpTapReady) {
+        HMODULE wux = GetModuleHandleW(L"Windows.UI.Xaml.dll");
+        if (!wux) {
+            wux = LoadLibraryExW(L"Windows.UI.Xaml.dll", nullptr,
+                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+        if (InjectTapFromModule(wux, L"VisualDiagConnection", true) ||
+            InjectTapFromModule(wux, L"VisualDiagConnection1", false)) {
+            g_uwpTapReady = true;
+            Wh_Log(L"UWP XAML styling connected");
+        }
+    }
+    if (!g_winuiTapReady) {
+        HMODULE winui = GetModuleHandleW(L"Microsoft.Internal.FrameworkUdk.dll");
+        if (!winui) {
+            winui = GetModuleHandleW(L"Microsoft.UI.Xaml.dll");
+        }
+        if (InjectTapFromModule(winui, L"WinUIVisualDiagConnection", true)) {
+            g_winuiTapReady = true;
+            Wh_Log(L"WinUI styling connected");
+        }
+    }
+}
+
+void StyleThreadMain() {
+    try {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    } catch (...) {
+    }
+    for (int i = 0; i < 80 && !g_stop; ++i) {
+        TryInjectTaps();
+        if ((g_uwpTapReady || g_processName == L"systemsettings.exe") &&
+            (g_winuiTapReady || (g_processName != L"explorer.exe" &&
+                                 g_processName != L"systemsettings.exe"))) {
+            break;
+        }
+        Sleep(250);
+    }
+
+    while (!g_stop) {
+        {
+            std::lock_guard lock(g_styleMutex);
+            for (auto& entry : g_inspectables) {
+                ApplyMatchingRules(entry.first, entry.second, true);
+            }
+        }
+        Sleep(80);
+    }
+}
+
+void ApplyDarkMenus() {
+    HMODULE uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!uxtheme) {
+        return;
+    }
+    g_setPreferredAppMode =
+        reinterpret_cast<SetPreferredAppMode_t>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(135)));
+    g_flushMenuThemes =
+        reinterpret_cast<FlushMenuThemes_t>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(136)));
+    if (g_flushMenuThemes) {
+        g_flushMenuThemes();
+    }
+    if (g_setPreferredAppMode) {
+        g_setPreferredAppMode(2);  // ForceDark
+    }
+}
+
+void RestoreDarkMenus() {
+    if (g_flushMenuThemes) {
+        g_flushMenuThemes();
+    }
+    if (g_setPreferredAppMode) {
+        g_setPreferredAppMode(0);
+    }
+}
+
+bool IsShellChromeWindow(HWND hwnd) {
+    return ClassIs(hwnd, L"CabinetWClass") ||
+           ClassIs(hwnd, L"Shell_TrayWnd") ||
+           ClassIs(hwnd, L"Shell_SecondaryTrayWnd") ||
+           ClassIs(hwnd, L"ApplicationFrameWindow") ||
+           ClassIs(hwnd, L"Windows.UI.Core.CoreWindow");
+}
+
+HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attribute,
+                                          LPCVOID value, DWORD size) {
+    if ((attribute == DWMWA_SYSTEMBACKDROP_TYPE || attribute == 38) &&
+        IsShellChromeWindow(hwnd)) {
+        int none = DWMSBT_NONE;
+        return DwmSetWindowAttribute_Original(hwnd, DWMWA_SYSTEMBACKDROP_TYPE,
+                                              &none, sizeof(none));
+    }
+    return DwmSetWindowAttribute_Original(hwnd, attribute, value, size);
+}
+
+void StartShellStyling() {
+    ApplyDarkMenus();
+    if (!DwmSetWindowAttribute_Original) {
+        WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
+                                       DwmSetWindowAttribute_Hook,
+                                       &DwmSetWindowAttribute_Original);
+    }
+    if (IsKnownShellProcess()) {
+        g_styleThread = std::thread(StyleThreadMain);
+    }
+}
+
+void StopShellStyling() {
+    RestoreDarkMenus();
+    if (g_styleThread.joinable()) {
+        g_styleThread.join();
+    }
+}
+
+
 BOOL Wh_ModInit() {
     g_processName = CurrentProcessName();
     LoadSettings();
+    StartShellStyling();
     g_thread = std::thread(ThreadMain);
     return TRUE;
 }
@@ -1281,6 +2501,7 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     g_stop = true;
+    StopShellStyling();
     if (g_messageWindow) {
         PostMessageW(g_messageWindow, WM_CLOSE, 0, 0);
     }

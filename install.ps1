@@ -78,26 +78,13 @@ if (Test-EnergySaver) {
 $startFile = Get-StartThemeFile $os.Build
 Write-Host ""
 Write-Host "Apply order"
-Write-Host "1. Install Windhawk 1.7.3: winget install -e --id RamenSoftware.Windhawk"
+Write-Host "1. Install Windhawk: winget install -e --id RamenSoftware.Windhawk"
 Write-Host "2. In Windhawk, create a new mod, paste mods\dark-liquid-glass.wh.cpp, compile it, and enable it."
-Write-Host "3. Install these mods:"
-Write-Host "   - Windows 11 Taskbar Styler"
-Write-Host "   - Windows 11 Start Menu Styler"
-Write-Host "   - Windows 11 Notification Center Styler"
-Write-Host "   - Windows 11 File Explorer Styler"
-Write-Host "   - Windows 11 Settings Styler"
-Write-Host "   - Dark mode context menus"
-Write-Host "4. For each styler, open Settings, set Theme to None, switch to textual mode, paste the matching file, and save:"
-Write-Host "   - Taskbar Styler: themes\taskbar.yaml"
-Write-Host ("   - Start Menu Styler: {0}" -f $startFile)
-Write-Host "   - Notification Center Styler: themes\notification-center.yaml"
-Write-Host "   - File Explorer Styler: themes\file-explorer.yaml"
-Write-Host "   - Settings Styler: themes\settings.yaml"
-Write-Host "5. Set Dark mode context menus from themes\other-mods.md."
-Write-Host "6. Restart Explorer, then reopen Start, Search, Notification Center, File Explorer, and Settings."
-Write-Host "7. Check the taskbar, Start, Search, notifications, Quick Settings, Explorer menus, Settings, Notepad, and a Win32 menu."
+Write-Host "3. Disable Windows 11 styler mods and Dark mode context menus if they are already installed."
+Write-Host "4. Restart Explorer, then reopen Start, Search, Notification Center, File Explorer, and Settings."
+Write-Host "5. Check the taskbar, Start, Search, notifications, Quick Settings, Explorer menus, Settings, Notepad, and a Win32 menu."
 Write-Host ""
-Write-Host "If the Start menu still looks unchanged after pasting the suggested Start file, paste the other Start file."
+Write-Host "This pack is one mod. It draws the glass and clears the shell fills itself."
 Write-Host "Stable Windhawk 1.7.3 has no command-line tool. Use the Windhawk window."
 Write-Host "Do not install Translucent Windows for this pack. The glass mod draws the material."
 
@@ -117,8 +104,7 @@ if (-not $cli) {
 
 if ($cli) {
     Write-Host ""
-    Write-Host "windhawk-cli was found. Windhawk 2.0 can install the published styler mods from an elevated prompt."
-    Write-Host "Paste the YAML files in the Windhawk window. Compile mods\dark-liquid-glass.wh.cpp as a local mod. This script does not write mod settings."
+    Write-Host "windhawk-cli was found. Compile mods\dark-liquid-glass.wh.cpp as a local mod in the Windhawk window. This script does not write mod settings."
 } else {
     Write-Host "windhawk-cli was not found, which is expected on Windhawk 1.7.3."
 }

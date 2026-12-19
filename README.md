@@ -1,6 +1,6 @@
 # Dark Liquid Glass
 
-A Windhawk pack that restyles the Windows 11 shell into a dark macOS-like liquid glass look. The glass is a real lens: each panel captures what is behind it, blurs it, and bends it along the edge. The styler themes are original and share one set of colors. They clear panel fills so that lens can show through.
+A Windhawk mod that restyles the Windows 11 shell into a dark macOS-like liquid glass look. The glass is a real lens: each panel captures what is behind it, blurs it, and bends it along the edge. The same mod also clears the panel fills and sets the dark text and chip colors so that lens can show through.
 
 This pack is applied on a Windows 11 PC. The Windows 11 stylers do not run on Windows 10 or Windows Server builds that use the older shell.
 
@@ -29,38 +29,24 @@ Run the check script from this folder:
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-The script reports the Windows build, dark mode, transparency, and energy saver, then prints the apply order. It does not install mods or change settings. On build 26100 or later it suggests `themes\start-redesigned.yaml`. On older Windows 11 builds it suggests `themes\start-classic.yaml`. If Start does not change, use the other file.
+The script reports the Windows build, dark mode, transparency, and energy saver, then prints the apply order. It does not install the mod or change settings.
 
-Stable Windhawk 1.7.3 has no command-line tool. Apply the themes in the Windhawk window.
+Stable Windhawk 1.7.3 has no command-line tool. Compile the mod in the Windhawk window.
 
-## Mods
+## Install
 
-Install these from Windhawk, and compile the local glass mod:
+Compile and enable [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp). That one mod draws the glass, clears the shell fills, and darkens Win32 menus.
 
-| Mod | Theme or source |
-| --- | --- |
-| Dark Liquid Glass | [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp) |
-| Windows 11 Taskbar Styler | [themes/taskbar.yaml](themes/taskbar.yaml) |
-| Windows 11 Start Menu Styler | [themes/start-classic.yaml](themes/start-classic.yaml) or [themes/start-redesigned.yaml](themes/start-redesigned.yaml) |
-| Windows 11 Notification Center Styler | [themes/notification-center.yaml](themes/notification-center.yaml) |
-| Windows 11 File Explorer Styler | [themes/file-explorer.yaml](themes/file-explorer.yaml) |
-| Windows 11 Settings Styler | [themes/settings.yaml](themes/settings.yaml) |
-| Dark mode context menus | [themes/other-mods.md](themes/other-mods.md) |
+If Windows 11 Taskbar Styler, Start Menu Styler, Notification Center Styler, File Explorer Styler, Settings Styler, or Dark mode context menus are already installed, disable them. Only one XAML diagnostics consumer can run in `explorer.exe`.
 
-Start Menu Styler also styles Search. The Search WebView styles are inside both Start files.
-
-Do not install Taskbar height and icon size with this pack. Do not install Aero Explorer Menus with File Explorer Styler. Both mods use XAML diagnostics in `explorer.exe`, and only one consumer can run at a time. Translucent Windows is left out because its material is a blur. Win32 Modernizer is left out so it does not overlap the stylers.
+Do not install Taskbar height and icon size with this pack. Do not install Aero Explorer Menus with this pack. Both conflict with the glass shell.
 
 ## Apply
 
 1. Run `install.ps1` and fix any failed check.
 2. Install Windhawk.
 3. In Windhawk, create a new mod, paste [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp), compile it, and enable it.
-4. Install the styler mods listed above.
-5. Open each styler, set Theme to None, open textual mode, paste the matching YAML file, and save.
-6. For File Explorer Styler, confirm the textual settings include `backgroundTranslucentEffect: none`.
-7. Set Dark mode context menus as described in [themes/other-mods.md](themes/other-mods.md).
-8. Restart Explorer from Task Manager. Reopen Start, Search, Notification Center, Quick Settings, File Explorer, and Settings.
+4. Restart Explorer from Task Manager. Reopen Start, Search, Notification Center, Quick Settings, File Explorer, and Settings.
 
 ## Check these surfaces
 
@@ -99,3 +85,7 @@ These guides document the control names the themes use:
 - A styler target that no longer matches is skipped. The rest of the theme still applies.
 - The File Explorer file list is a classic control. If that list stays opaque, the chrome around it still shows the glass.
 - Glass and the windows it covers are excluded from screenshots while the mod is enabled.
+
+## License
+
+This project is open source under the [MIT License](LICENSE).
