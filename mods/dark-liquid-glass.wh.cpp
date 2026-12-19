@@ -2,7 +2,7 @@
 // @id dark-liquid-glass
 // @name Dark Liquid Glass
 // @description Draws refracting dark liquid glass behind the Windows 11 shell and clears the panel fills so the glass can show.
-// @version 1.1.0
+// @version 1.1.1
 // @author Dark Liquid Glass
 // @include explorer.exe
 // @include StartMenuExperienceHost.exe
@@ -1673,20 +1673,28 @@ static const StyleRule kStyleRules[] = {
      L"14"},
 };
 
+struct StateWatch {
+    winrt::Windows::Foundation::IInspectable group;
+    winrt::event_token token{};
+    bool mux = false;
+};
+
 struct ElementInfo {
     InstanceHandle parent = 0;
     std::wstring type;
     std::wstring name;
+    std::vector<StateWatch> watches;
+    bool watchingState = false;
 };
 
-std::mutex g_styleMutex;
+std::recursive_mutex g_styleMutex;
 std::unordered_map<InstanceHandle, ElementInfo> g_elements;
 std::unordered_map<InstanceHandle, winrt::Windows::Foundation::IInspectable>
     g_inspectables;
 std::thread g_styleThread;
 std::atomic<bool> g_uwpTapReady{false};
 std::atomic<bool> g_winuiTapReady{false};
-bool g_inInjectTap = false;
+std::atomic<bool> g_inInjectTap{false};
 
 using SetPreferredAppMode_t = int(WINAPI*)(int);
 using FlushMenuThemes_t = void(WINAPI*)();
@@ -2211,6 +2219,99 @@ void ApplySettingsThemeResources() {
     }
 }
 
+void ReapplyStateSubtree(InstanceHandle handle) {
+    auto inspectable = g_inspectables.find(handle);
+    if (inspectable != g_inspectables.end()) {
+        ApplyMatchingRules(handle, inspectable->second, true);
+    }
+    std::vector<InstanceHandle> children;
+    for (const auto& entry : g_elements) {
+        if (entry.second.parent == handle) {
+            children.push_back(entry.first);
+        }
+    }
+    for (InstanceHandle child : children) {
+        ReapplyStateSubtree(child);
+    }
+}
+
+void UnwatchStateChanges(ElementInfo& info) {
+    for (const auto& watch : info.watches) {
+        try {
+            if (watch.mux) {
+                if (auto group = watch.group.try_as<
+                        winrt::Microsoft::UI::Xaml::VisualStateGroup>()) {
+                    group.CurrentStateChanged(watch.token);
+                }
+            } else if (auto group = watch.group.try_as<
+                           winrt::Windows::UI::Xaml::VisualStateGroup>()) {
+                group.CurrentStateChanged(watch.token);
+            }
+        } catch (...) {
+        }
+    }
+    info.watches.clear();
+    info.watchingState = false;
+}
+
+void WatchStateChanges(InstanceHandle handle,
+                       winrt::Windows::Foundation::IInspectable const& inspectable) {
+    auto info = g_elements.find(handle);
+    if (info == g_elements.end() || info->second.watchingState) {
+        return;
+    }
+    info->second.watchingState = true;
+    try {
+        if (auto mux = inspectable.try_as<
+                winrt::Microsoft::UI::Xaml::FrameworkElement>()) {
+            auto groups =
+                winrt::Microsoft::UI::Xaml::VisualStateManager::GetVisualStateGroups(
+                    mux);
+            for (uint32_t i = 0; i < groups.Size(); ++i) {
+                auto group = groups.GetAt(i);
+                StateWatch watch;
+                watch.group = group;
+                watch.mux = true;
+                watch.token = group.CurrentStateChanged(
+                    [handle](winrt::Windows::Foundation::IInspectable const&,
+                             winrt::Microsoft::UI::Xaml::VisualStateChangedEventArgs
+                                 const&) {
+                        if (g_stop) {
+                            return;
+                        }
+                        std::lock_guard lock(g_styleMutex);
+                        ReapplyStateSubtree(handle);
+                    });
+                info->second.watches.push_back(std::move(watch));
+            }
+        }
+        if (auto wux = inspectable.try_as<
+                winrt::Windows::UI::Xaml::FrameworkElement>()) {
+            auto groups =
+                winrt::Windows::UI::Xaml::VisualStateManager::GetVisualStateGroups(
+                    wux);
+            for (uint32_t i = 0; i < groups.Size(); ++i) {
+                auto group = groups.GetAt(i);
+                StateWatch watch;
+                watch.group = group;
+                watch.mux = false;
+                watch.token = group.CurrentStateChanged(
+                    [handle](winrt::Windows::Foundation::IInspectable const&,
+                             winrt::Windows::UI::Xaml::VisualStateChangedEventArgs
+                                 const&) {
+                        if (g_stop) {
+                            return;
+                        }
+                        std::lock_guard lock(g_styleMutex);
+                        ReapplyStateSubtree(handle);
+                    });
+                info->second.watches.push_back(std::move(watch));
+            }
+        }
+    } catch (...) {
+    }
+}
+
 class StyleWatcher
     : public winrt::implements<StyleWatcher, IVisualTreeServiceCallback2,
                                winrt::non_agile> {
@@ -2247,8 +2348,13 @@ class StyleWatcher
             ApplySettingsThemeResources();
             std::lock_guard lock(g_styleMutex);
             ApplyMatchingRules(element.Handle, inspectable);
+            WatchStateChanges(element.Handle, inspectable);
         } else if (mutationType == Remove) {
             std::lock_guard lock(g_styleMutex);
+            auto info = g_elements.find(element.Handle);
+            if (info != g_elements.end()) {
+                UnwatchStateChanges(info->second);
+            }
             g_elements.erase(element.Handle);
             g_inspectables.erase(element.Handle);
         }
@@ -2313,8 +2419,11 @@ struct StyleFactory : winrt::implements<StyleFactory<T>, IClassFactory, winrt::n
     HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
 };
 
-extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID riid,
-                                            LPVOID* object) try {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
+
+__declspec(dllexport)
+STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, LPVOID* object) try {
     if (clsid == kClsidDarkLiquidGlassTap) {
         *object = nullptr;
         return winrt::make<StyleFactory<StyleTap>>().as(riid, object);
@@ -2324,9 +2433,12 @@ extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID riid,
     return winrt::to_hresult();
 }
 
-extern "C" HRESULT WINAPI DllCanUnloadNow() {
+__declspec(dllexport)
+STDAPI DllCanUnloadNow() {
     return winrt::get_module_lock() ? S_FALSE : S_OK;
 }
+
+#pragma clang diagnostic pop
 
 HMODULE CurrentModuleHandle() {
     HMODULE module = nullptr;
@@ -2367,6 +2479,9 @@ bool InjectTapFromModule(HMODULE module, const wchar_t* connectionPrefix,
         }
     }
     g_inInjectTap = false;
+    if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
+        Wh_Log(L"XAML styling inject failed hr=0x%08X", hr);
+    }
     return SUCCEEDED(hr);
 }
 
@@ -2411,13 +2526,8 @@ void StyleThreadMain() {
     }
 
     while (!g_stop) {
-        {
-            std::lock_guard lock(g_styleMutex);
-            for (auto& entry : g_inspectables) {
-                ApplyMatchingRules(entry.first, entry.second, true);
-            }
-        }
-        Sleep(80);
+        TryInjectTaps();
+        Sleep(250);
     }
 }
 

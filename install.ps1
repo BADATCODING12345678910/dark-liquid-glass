@@ -79,7 +79,7 @@ $startFile = Get-StartThemeFile $os.Build
 Write-Host ""
 Write-Host "Apply order"
 Write-Host "1. Install Windhawk: winget install -e --id RamenSoftware.Windhawk"
-Write-Host "2. In Windhawk, create a new mod, paste mods\dark-liquid-glass.wh.cpp, compile it, and enable it."
+Write-Host "2. In Windhawk, create a new mod, paste mods\dark-liquid-glass.wh.cpp, compile it, and enable it. Do not open the .wh.cpp file from disk in the Windhawk editor."
 Write-Host "3. Disable Windows 11 styler mods and Dark mode context menus if they are already installed."
 Write-Host "4. Restart Explorer, then reopen Start, Search, Notification Center, File Explorer, and Settings."
 Write-Host "5. Check the taskbar, Start, Search, notifications, Quick Settings, Explorer menus, Settings, Notepad, and a Win32 menu."

@@ -45,7 +45,7 @@ Do not install Taskbar height and icon size with this pack. Do not install Aero 
 
 1. Run `install.ps1` and fix any failed check.
 2. Install Windhawk.
-3. In Windhawk, create a new mod, paste [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp), compile it, and enable it.
+3. In Windhawk, create a new mod, paste [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp), compile it, and enable it. Do not open that file from disk in the Windhawk editor; Windhawk only uses its own compile flags for a new or installed mod.
 4. Restart Explorer from Task Manager. Reopen Start, Search, Notification Center, Quick Settings, File Explorer, and Settings.
 
 ## Check these surfaces
