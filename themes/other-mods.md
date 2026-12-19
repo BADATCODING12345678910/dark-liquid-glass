@@ -2,32 +2,13 @@
 
 These mods do not take the YAML files in this folder. Set them in each mod's Settings tab.
 
-## Translucent Windows
+## Dark Liquid Glass
 
-Mod id: `translucent-windows`
+Source: [mods/dark-liquid-glass.wh.cpp](../mods/dark-liquid-glass.wh.cpp)
 
-- Windows theme custom rendering: on
-- New system colors: off
-- Windows theme accent colorizer: off
-- Background effects: Blur (AccentBlurBehind)
-- AccentBlurBehind color blend: `761E1E1E`
-- Flyout effects: on
+In Windhawk, choose Create a new mod, replace the editor contents with that file, and compile it. Leave the default settings unless you want a stronger lens or a darker tint.
 
-Add a process rule with background effects set to Default for programs that draw badly with blur:
-
-- `chrome.exe`
-- `msedge.exe`
-- `firefox.exe`
-- `brave.exe`
-- `Discord.exe`
-- `Slack.exe`
-- `Code.exe`
-- `Cursor.exe`
-- `Teams.exe`
-- `Spotify.exe`
-- `ApplicationFrameHost.exe` is not excluded by default. If a Store app becomes unreadable, add its process name.
-
-Transparency effects must be on, and energy saver must be off. This mod does not glass most WinUI, Qt, Electron, or Chromium windows.
+This mod draws the glass. The styler themes only clear panel fills and set text, hover, and inner chips.
 
 ## Dark mode context menus
 
@@ -35,8 +16,11 @@ Mod id: `dark-menus`
 
 - When do you want context menus in dark mode: Always
 
+The glass sits behind the menu. Dark menus keep the menu text readable on that glass.
+
 ## Left out
 
-- Win32 Modernizer is not included. It restyles classic controls across many programs and can overlap the stylers.
+- Translucent Windows is not used. Its material is a blur, and this pack draws its own refraction.
+- Win32 Modernizer is not included. It restyles classic controls and can overlap the stylers.
 - Aero Explorer Menus is not included. File Explorer Styler already owns XAML diagnostics in `explorer.exe`.
-- Taskbar height and icon size is not included. It conflicts with a floating glass taskbar.
+- Taskbar height and icon size is not included. It conflicts with the floating glass taskbar.

@@ -1,25 +1,25 @@
-# Dark Liquid Glass taskbar for Windows 11 Taskbar Styler.
-# Paste into Settings, textual mode. Set Theme to None first.
+# Dark Liquid Glass taskbar.
+# Paste into Windows 11 Taskbar Styler, textual mode. Set Theme to None first.
+# Main fills stay clear so Dark Liquid Glass can refract behind the bar.
 # Do not use Taskbar height and icon size with this theme.
-# Windows layout is kept: Start, search, pinned apps, tray, and clock stay where they are.
 theme: ""
 styleConstants:
-  - Glass=<WindhawkBlur BlurAmount="20" TintColor="#761E1E1E" FallbackColor="#E61E1E1E"/>
-  - GlassSoft=<WindhawkBlur BlurAmount="14" TintColor="#59141414" FallbackColor="#CC141414"/>
-  - Rim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.45"/><GradientStop Color="#14FFFFFF" Offset="0.7"/><GradientStop Color="#55FFFFFF" Offset="1"/></LinearGradientBrush>
+  - Chip=<SolidColorBrush Color="#28FFFFFF"/>
+  - Hover=<SolidColorBrush Color="#1FFFFFFF"/>
+  - Pressed=<SolidColorBrush Color="#33FFFFFF"/>
+  - Text=#F5F5F7
+  - Muted=#A1A1A6
 controlStyles:
   - target: Taskbar.TaskbarFrame
     styles:
       - RequestedTheme=Dark
   - target: Taskbar.TaskbarFrame > Grid#RootGrid
     styles:
-      - Margin=12,6,12,8
+      - Margin=10,4,10,6
   - target: Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid
     styles:
-      - CornerRadius=22
-      - Background:=$Glass
-      - BorderThickness=1
-      - BorderBrush:=$Rim
+      - Background=Transparent
+      - CornerRadius=18
   - target: Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid > Rectangle#BackgroundFill
     styles:
       - Fill=Transparent
@@ -31,47 +31,50 @@ controlStyles:
       - Fill=Transparent
   - target: TextBlock#TimeInnerTextBlock, TextBlock#DateInnerTextBlock, SystemTray.TextIconContent > Grid > SystemTray.AdaptiveTextBlock#Base > TextBlock
     styles:
-      - Foreground=#F2F2F2
+      - Foreground=$Text
   - target: Grid#IconPanel > TextBlock#LabelControl, Taskbar.TaskListLabeledButtonPanel > TextBlock#LabelControl
     styles:
-      - Foreground=#F2F2F2
+      - Foreground=$Text
   - target: Taskbar.TaskListButtonPanel@CommonStates > Grid > Border#BackgroundElement, Taskbar.TaskListButtonPanel@CommonStates > Border#BackgroundElement
     styles:
-      - CornerRadius=14
-      - Background@PointerOver:=$GlassSoft
-      - BorderBrush@PointerOver:=$Rim
-      - BorderThickness@PointerOver=1
+      - CornerRadius=12
+      - Background@PointerOver:=$Hover
+      - Background@Pressed:=$Pressed
+      - Background@Checked:=$Chip
+      - Background@CheckedPointerOver:=$Pressed
   - target: SystemTray.NotifyIconView > Grid#ContainerGrid > ContentPresenter#ContentPresenter > Grid#ContentGrid > SystemTray.NotifyIconView#NotifyItemIcon
     styles:
       - CornerRadius=10
+  - target: Border#TaskbarSearchBackground
+    styles:
+      - Background:=$Chip
+      - BorderThickness=0
+      - CornerRadius=12
   - target: Windows.UI.Xaml.Controls.FlyoutPresenter
     styles:
       - RequestedTheme=Dark
-      - Background:=$Glass
-      - BorderThickness=1
-      - BorderBrush:=$Rim
+      - Background=Transparent
+      - BorderThickness=0
       - CornerRadius=18
   - target: MenuFlyoutPresenter
     styles:
       - RequestedTheme=Dark
-      - CornerRadius=18
+      - CornerRadius=14
   - target: MenuFlyoutPresenter > Border
     styles:
-      - Background:=$Glass
-      - BorderThickness=1
-      - BorderBrush:=$Rim
-      - CornerRadius=18
+      - Background=Transparent
+      - BorderThickness=0
+      - CornerRadius=14
   - target: Taskbar.TaskbarBackground#HoverFlyoutBackgroundControl > Grid > Rectangle#BackgroundFill
     styles:
-      - Fill:=$Glass
+      - Fill=Transparent
   - target: Taskbar.TaskbarBackground#HoverFlyoutBackgroundControl > Grid > Rectangle#BackgroundStroke
     styles:
       - Fill=Transparent
   - target: Border#OverflowFlyoutBackgroundBorder
     styles:
-      - Background:=$Glass
-      - BorderBrush:=$Rim
-      - BorderThickness=1
+      - Background=Transparent
+      - BorderThickness=0
       - CornerRadius=18
   - target: WindowsInternal.ComposableShell.Experiences.Switcher.AltTab > Grid#ModalRootGrid > Border#BackgroundElement
     styles:
@@ -80,42 +83,38 @@ controlStyles:
   - target: WindowsInternal.ComposableShell.Experiences.Switcher.AltTab > Grid#ModalRootGrid > Border#BackgroundElement > WindowsInternal.ComposableShell.Experiences.Switcher.SwitchItemList
     styles:
       - RequestedTheme=Dark
-      - Background:=$Glass
-      - BorderThickness=1
-      - BorderBrush:=$Rim
-      - CornerRadius=22
+      - Background=Transparent
+      - BorderThickness=0
+      - CornerRadius=18
   - target: Windows.UI.Xaml.Controls.Border#BackgroundDimmingLayer
     styles:
-      - Background:=<SolidColorBrush Color="#99000000"/>
+      - Background:=<SolidColorBrush Color="#66000000"/>
   - target: Border#VirtualDesktopBarBackground
     styles:
-      - Background:=$Glass
-      - BorderBrush:=$Rim
-      - BorderThickness=1
+      - Background=Transparent
+      - BorderThickness=0
       - CornerRadius=18
   - target: WindowsInternal.ComposableShell.Experiences.Switcher.VirtualDesktopBarElement > Grid#GridElement > Border#VirtualDesktopSwitcherBackground
     styles:
-      - Background:=$GlassSoft
-      - CornerRadius=14
+      - Background:=$Chip
+      - CornerRadius=12
   - target: Windows.UI.Xaml.Controls.Border#SnapPickerBorder
     styles:
       - RequestedTheme=Dark
-      - Background:=$Glass
-      - BorderBrush:=$Rim
-      - BorderThickness=1
+      - Background=Transparent
+      - BorderThickness=0
       - CornerRadius=18
   - target: Windows.UI.Xaml.Controls.Grid#ConfirmatorMainGrid
     styles:
       - RequestedTheme=Dark
-      - Background:=$Glass
+      - Background=Transparent
       - CornerRadius=18
-      - BorderBrush:=$Rim
-      - BorderThickness=1
+      - BorderThickness=0
   - target: Windows.UI.Xaml.Controls.TextBlock#volumeLevelText
     styles:
-      - Foreground=#F2F2F2
+      - Foreground=$Text
   - target: Grid#IconPanel@RunningIndicatorStates > Rectangle#RunningIndicator, Taskbar.TaskListLabeledButtonPanel@RunningIndicatorStates > Rectangle#RunningIndicator
     styles:
-      - Fill:=#E6FFFFFF
+      - Fill=#F5F5F7
       - RadiusX=2
       - RadiusY=2

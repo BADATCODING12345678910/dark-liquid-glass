@@ -1,21 +1,24 @@
 # Dark Liquid Glass tokens
 
-Every theme in this pack uses the same dark material. Change a value here, then copy it into the style constants of each YAML file.
+The glass material is drawn by [mods/dark-liquid-glass.wh.cpp](mods/dark-liquid-glass.wh.cpp). The styler themes do not paint a blur brush. They clear the panel fills so that material can show, and they use the same text and chip colors on every surface.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Glass | `<WindhawkBlur BlurAmount="20" TintColor="#761E1E1E" FallbackColor="#E61E1E1E"/>` | Main panels: taskbar, Start, Search, Notification Center, Quick Settings, toasts, Settings |
-| GlassSoft | `<WindhawkBlur BlurAmount="14" TintColor="#59141414" FallbackColor="#CC141414"/>` | Inner chips: search boxes, tabs, address bar, cards |
-| GlassHover | `<WindhawkBlur BlurAmount="12" TintColor="#33FFFFFF" FallbackColor="#33FFFFFF"/>` | Hover and selected rows |
-| Rim | `<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.45"/><GradientStop Color="#14FFFFFF" Offset="0.7"/><GradientStop Color="#55FFFFFF" Offset="1"/></LinearGradientBrush>` | Thin light edge on glass panels |
-| Text | `#F2F2F2` | Primary labels |
-| Muted | `#C8C8C8` | Secondary labels |
-| Panel radius | `22` | Large surfaces |
-| Control radius | `14` | Buttons, fields, tabs |
-| Window tint | `761E1E1E` | Translucent Windows AccentBlurBehind color, ARGB |
+| Tint | `#8C141414` | Dark tint over the refracted image |
+| Refraction | `26` | Pixel shift at the lens edge |
+| Lens width | `18` | How far the bend reaches inward |
+| Blur | `5` | Softening before refraction |
+| Dispersion | `2` | Color separation at the bent edge |
+| Corner radius | `18` | Glass and panel corners |
+| Rim highlight | `48` | Specular edge, 0 to 100 |
+| Taskbar inset | `8` | Gap between the taskbar glass and the screen edge |
+| Text | `#F5F5F7` | Primary labels |
+| Muted | `#A1A1A6` | Secondary labels |
+| Chip | `#28FFFFFF` | Search fields, tabs, Settings cards, Quick Settings tiles |
+| Hover | `#1FFFFFFF` | Hover rows |
+| Selected | `#33FFFFFF` | Selected Explorer tab |
+| Control radius | `12` | Buttons, fields, tabs |
 
-`FallbackColor` is used when transparency effects are off or battery saver is on. Keep it dark so text stays readable.
+`RequestedTheme=Dark` is set on styled shell roots so these surfaces stay dark. Windows itself should also be in dark mode.
 
-`RequestedTheme=Dark` is set on styled shell roots so these surfaces stay dark even if an app is still in light mode. Windows itself should also be in dark mode.
-
-Apple Liquid Glass uses real-time refraction and lensing. Windhawk can only approximate that with blur, a dark tint, a light rim, and rounded panels.
+Main panel backgrounds are `Transparent`. A blur brush cannot move pixels, so it is not used as the material.
